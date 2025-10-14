@@ -1,16 +1,16 @@
 import pygame
-import sys
-import numpy as np
+
 
 
 #constants
-WIDTH, HEIGHT = 400, 400
+WIDTH, HEIGHT = 600, 600
 LINE_WIDTH = 5
 BOARD_ROWS, BOARD_COLS = 8, 8
 CELL_SIZE = WIDTH // BOARD_COLS
 WHITE = (255, 255, 255)
 BLACK = (0, 0, 0)
-RED = (255, 0, 0)
+BROWN = (139, 69, 19)
+GREY = (128, 128, 128)
 BLUE = (0, 255, 0)
 YELLOW = (255, 255, 0)    # strong, clear highlight
 clock = pygame.time.Clock()
@@ -33,65 +33,150 @@ class Board():# store the game (logics and data)
 
     
     def make_move(self, clicks: list) -> None:
-        if abs(clicks[0]-clicks[1]) > 9:
-             taken_piece = (clicks[0] + clicks[1])/2
-             self.squares[taken_piece].piece = None
+        start, end = clicks
+        if abs(start-end) > 9:
+            # For capture moves, find the specific chain and remove captured pieces
+            capture_moves, _ = self.legal_moves()
+            taken_pieces = []
+            
+            # Find the matching capture chain (including partial chains)
+            for chain in capture_moves:
+                if chain == clicks:
+                    # Exact match - remove pieces for this specific chain
+                    for i in range(len(chain) - 1):
+                        taken_pieces.append((chain[i] + chain[i+1]) // 2)
+                    break
+                elif len(chain) > 2 and chain[0] == start and chain[-1] == end:
+                    # Full chain match - remove all pieces in the full chain
+                    for i in range(len(chain) - 1):
+                        taken_pieces.append((chain[i] + chain[i+1]) // 2)
+                    break
+            
+            # Remove all captured pieces
+            for taken in taken_pieces:
+                self.squares[taken].piece = None
+            
         
-        p_type = self.squares[clicks[0]].piece
-        self.squares[clicks[0]].piece = None
-        self.squares[clicks[1]].piece = p_type
+        moving_piece = self.squares[start].piece
+        self.squares[start].piece = None
+        self.squares[end].piece = moving_piece
+
+        #promote to king if reached the end
+        if moving_piece and not moving_piece.king:
+            if self.turn == "Player1" and end >= 56:
+                moving_piece.king = True
+            elif self.turn == "Player2" and end <= 7:
+                moving_piece.king = True
+            
+
 
     
-    def forced_moves(self, legal_moves: list[list]) -> list[list]:
-         forced_moves = []
-         for move in legal_moves:
-              i, f, t = move[0], move[1], (move[0] + move[1])/2
-              if abs(i-f) > 9:
-                   if self.squares[i].piece.king == self.squares[t].piece.king:
-                        forced_moves.append(move)
-         return forced_moves
-    
+    def forced_moves(self, capture_moves: list[list]) -> list[list]:
+        # A king is not forced to take a normal piece, but is forced to take another king.
+        # A normal piece is always forced to capture if possible.
+        forced_moves = []
+        for m in capture_moves:
+            piece = self.squares[m[0]].piece
+            if not piece:
+                continue
+            if not piece.king:
+                # Normal piece: always forced to capture
+                forced_moves.append(m)
+            else:
+                # King: only forced if capturing another king
+                # Find the captured piece in the move
+                for i in range(len(m) - 1):
+                    captured_idx = (m[i] + m[i+1]) // 2
+                    captured_piece = self.squares[captured_idx].piece
+                    if captured_piece and captured_piece.king:
+                        forced_moves.append(m)
+                        break
+        return forced_moves if forced_moves else []
+        
                    
-    def legal_moves(self) -> list[list]:
-        # maybe legal moves should return list of all legal moves
-        # that way the function can be reused both on forced_moves and check_winner
-        # and there is maybe here i add multiple jump
-        move_list = []
-        def piece_moves(move_list: list, p: int, k: list) -> None:
-             for n in k:
-                  if 0 <= p+n < 64 and self.squares[p+n].color == "White":
-                            if self.squares[p+n].piece == None:# normal moves
-                                move_list.append([p, p+n])
-                            elif 0<= p+2*n < 64 and self.squares[p+n].piece.player == ("Player2" if self.turn == "Player1" else "Player1"):
-                                    if self.squares[p+n*2].piece == None and self.squares[p+n*2].color == "White":
-                                        if self.squares[p].piece.king is False and self.squares[p+n].piece.king is True:
-                                            continue
-                                        else:
-                                            move_list.append([p, p + n*2])
-                  
-             
+    def legal_moves(self) -> tuple[list[list], list[list]]:
+        # Returns all possible capture chains (multi-jump and single-jump) and normal moves
+        capture_moves, normal_moves = [], []
+
+        def col(idx: int) -> int:
+            return idx % 8
+
+        def valid_step(from_idx: int, step: int) -> bool:
+            to_idx = from_idx + step
+            if not (0 <= to_idx < 64):
+                return False
+            return abs(col(to_idx) - col(from_idx)) == 1
+
+        def valid_jump(from_idx: int, step: int):
+            mid = from_idx + step
+            land = from_idx + 2 * step
+            if not (0 <= mid < 64 and 0 <= land < 64):
+                return False, mid, land
+            if abs(col(land) - col(from_idx)) != 2:
+                return False, mid, land
+            return True, mid, land
+
+        def explore_capture_chains(start_idx: int, piece):
+            # Returns all possible capture chains starting from start_idx
+            # Including partial chains (1 capture, 2 captures, etc.)
+            directions = [-9, -7, 7, 9] if piece.king else ([7, 9] if piece.player == "Player1" else [-7, -9])
+            results = []
+
+            def dfs(current_idx: int, captured: set[int], path: list[int]):
+                # Add this partial path as a valid move (if it has at least one capture)
+                if len(path) > 1:
+                    results.append(path.copy())
+                
+                # Try to extend the chain
+                for step in directions:
+                    ok, mid, land = valid_jump(current_idx, step)
+                    if not ok:
+                        continue
+                    mid_piece = self.squares[mid].piece
+                    if (piece.king == False and mid_piece is not None and mid_piece.player != piece.player and mid_piece.king == False and mid not in captured and
+                        self.squares[land].piece is None and self.squares[land].color == "White"):
+                        dfs(land, captured | {mid}, path + [land])
+                    elif (piece.king == True and mid_piece is not None and mid_piece.player != piece.player  and mid not in captured and
+                        self.squares[land].piece is None and self.squares[land].color == "White"):
+                        dfs(land, captured | {mid}, path + [land])
+
+            dfs(start_idx, set(), [start_idx])
+            return results
+
         for p in range(64):
-                    if self.turn == "Player1" and getattr(self.squares[p].piece, "king", False) == False:
-                        k = [7, 9]
-                    elif self.turn == "Player2" and getattr(self.squares[p].piece, "king", False) == False:
-                         k = [-7, -9]
-                    else:
-                         k = [-9, -7, 7, 9]
-                    if getattr(self.squares[p].piece, "player", None) == self.turn:
-                        piece_moves(move_list, p, k)
-                      
-            
-            
-        return move_list
-                            
+            piece = self.squares[p].piece
+            if piece is None or piece.player != self.turn:
+                continue
+
+            capture_chains = explore_capture_chains(p, piece)
+            for chain in capture_chains:
+                # Only add chains that actually perform at least one capture (length > 1)
+                capture_moves.append(chain)
+
+            if not capture_chains:
+                directions = [-9, -7, 7, 9] if piece.king else ([7, 9] if self.turn == "Player1" else [-7, -9])
+                for step in directions:
+                    if not valid_step(p, step):
+                        continue
+                    to = p + step
+                    if self.squares[to].color == "White" and self.squares[to].piece is None:
+                        normal_moves.append([p, to])
+
+        return capture_moves, normal_moves
+
+    
+    
+  
+        
+    
                        
         
         
 
         
 
-    def check_winner(self, legal_moves: list) -> str:
-        if len(legal_moves) == 0:
+    def check_winner(self, capture_moves: list, normal_moves: list) -> str:
+        if len(capture_moves) == 0 and len(normal_moves) == 0:
              return ("Player2" if self.turn == "Player1" else "Player1")
         
         
@@ -156,22 +241,15 @@ class Game(): # intializing, tracking, event handling and manage turns
                 
                 i= c*8 + r
                 
-                text_surface = self.font.render(str(i), True, BLACK)
-                text_rect = text_surface.get_rect(topleft=rect.topleft)
-                self.screen.blit(text_surface, text_rect)
                 
                 
                 if self.board.squares[i].piece != None:
                         center = (position_x+CELL_SIZE/2, position_y+CELL_SIZE/2)
                         if self.board.squares[i].piece.player == "Player1":
-                            if i in range(56,64):
-                                self.board.squares[i].piece.king = True # promote to king
-                            pygame.draw.circle(self.screen, RED,center, CELL_SIZE/3)
+                            pygame.draw.circle(self.screen, BROWN,center, CELL_SIZE/3)
                         
                         else:
-                            if i in range(0, 8):
-                                self.board.squares[i].piece.king = True
-                            pygame.draw.circle(self.screen, BLUE,center , CELL_SIZE/3)
+                            pygame.draw.circle(self.screen, GREY,center , CELL_SIZE/3)
 
                         if self.board.squares[i].piece.king == True:
                                 text_surface = self.font.render("K", True, YELLOW)
@@ -195,13 +273,22 @@ class Game(): # intializing, tracking, event handling and manage turns
                             return None
                 self.clicks = []
 
-    def game_status(self, legal_moves: list):
-        if self.board.check_winner(legal_moves) != None:
-            msg = "Player 1 Wins" if self.board.check_winner(legal_moves) == "Player1" else "Player2 Wins"
+    def game_status(self, capture_moves: list, normal_moves: list):
+        winner = self.board.check_winner(capture_moves, normal_moves)
+        if winner != None:
+            msg = "Player 1 Wins" if winner == "Player1" else "Player2 Wins"
+            # Draw "Play Again" button
+            button_rect = pygame.Rect(WIDTH//2 - 60, HEIGHT + 30, 120, 30)
+            pygame.draw.rect(self.screen, YELLOW, button_rect)
+            pygame.draw.rect(self.screen, BLACK, button_rect, 2)
+            button_text = self.msg_font.render("Play Again", True, BLACK)
+            button_text_rect = button_text.get_rect(center=button_rect.center)
+            self.screen.blit(button_text, button_text_rect)
         else:
             msg = f"{self.board.turn} Turn"
+        
         text = self.msg_font.render(msg, True, BLACK)
-        self.screen.blit(text, (WIDTH/2 -10, HEIGHT + 10))
+        self.screen.blit(text, (WIDTH/2 - 10, HEIGHT + 10))
                 
                 
 
@@ -209,49 +296,87 @@ class Game(): # intializing, tracking, event handling and manage turns
 
 
     def run(self):
+        # Main game loop
         while self.running:
             self.screen.fill(WHITE)
-            self.render_game() 
-            self.game_status(self.moves)
+            self.render_game()
+            capture_moves, normal_moves = self.board.legal_moves()
+            # print(capture_moves, normal_moves)  # You can uncomment for debugging
+            self.game_status(capture_moves, normal_moves)
+
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     self.running = False
 
-                elif  event.type == pygame.MOUSEBUTTONDOWN:
+                elif event.type == pygame.MOUSEBUTTONDOWN:
                     x, y = event.pos
-                    self.moves = self.board.legal_moves()
+                    
+                    # Check if game is over and "Play Again" button is clicked
+                    winner = self.board.check_winner(capture_moves, normal_moves)
+                    if winner != None:
+                        button_rect = pygame.Rect(WIDTH//2 - 60, HEIGHT + 30, 120, 30)
+                        if button_rect.collidepoint(x, y):
+                            # Reset the game
+                            self.board.reset()
+                            self.selected_square = None
+                            self.clicks = []
+                            continue
+                    
+                    # Handle normal game clicks
                     self.handle_click(x, y)
                     if len(self.clicks) == 2:
-                        force_moves = self.board.forced_moves(self.moves)
-                        print(self.moves)
-                        if len(force_moves) != 0:
-                             if self.clicks not in force_moves:
-                                  continue
-                             else:
-                                  self.board.make_move(self.clicks)
-                                  self.board.turn = "Player2" if self.board.turn == "Player1" else "Player1"
-                                  
-                                  
+                        print(capture_moves)
+                        force_moves = self.board.forced_moves(capture_moves)
+                        # If there are forced moves, only allow those
+                        if force_moves:
+                            # Check if the move matches any forced capture chain (including partial chains)
+                            valid_move = False
+                            for chain in force_moves:
+                                if self.clicks == chain:
+                                    valid_move = True
+                                    break
+                                elif len(chain) > 2 and self.clicks == [chain[0], chain[-1]]:
+                                    valid_move = True
+                                    break
+                            
+                            if not valid_move:
+                                # Invalid move, must take forced move
+                                self.selected_square = None
+                                self.clicks = []
+                                continue
+                            else:
+                                self.board.make_move(self.clicks)
+                                self.board.turn = "Player2" if self.board.turn == "Player1" else "Player1"
                         else:
-                            if self.clicks in self.board.legal_moves():
+                            # No forced moves, allow any legal move
+                            valid_move = False
+                            # Check simple moves
+                            if self.clicks in normal_moves:
+                                valid_move = True
+                            # Check capture chains (including partial chains)
+                            for chain in capture_moves:
+                                if self.clicks == chain:
+                                    valid_move = True
+                                    break
+                                elif len(chain) > 2 and self.clicks == [chain[0], chain[-1]]:
+                                    valid_move = True
+                                    break
+                            
+                            if valid_move:
                                 self.board.make_move(self.clicks)
                                 self.board.turn = "Player2" if self.board.turn == "Player1" else "Player1"
                         self.selected_square = None
                         self.clicks = []
-           
-                    
+
                 elif event.type == pygame.KEYDOWN and event.key == pygame.K_r:
-                    self.render_game()
-                
-            
+                    self.board.reset()
+                    self.selected_square = None
+                    self.clicks = []
+
             pygame.display.flip()
-            
 
 
     
 
 if __name__ == "__main__":
     Game().run()
-    board = Board()
-    board.legal_moves()
-   
