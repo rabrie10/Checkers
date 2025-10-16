@@ -1,6 +1,8 @@
 import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from routers import game, game_ws, auth
 from database import Base, engine
 
@@ -15,13 +17,14 @@ cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://localhost
 
 # Add production origins based on deployment
 if os.getenv("NODE_ENV") == "production":
-    # Add Azure Container Instances origins
+    # Add common production origins
     cors_origins.extend([
+        "https://*.railway.app",
+        "https://*.render.com", 
+        "https://*.vercel.app",
+        "https://*.netlify.app",
         "https://*.azurecontainer.io",
-        "http://*.azurecontainer.io"
-    ])
-    # Add AWS ALB origins
-    cors_origins.extend([
+        "http://*.azurecontainer.io",
         "https://*.amazonaws.com",
         "http://*.amazonaws.com"
     ])
@@ -51,6 +54,22 @@ async def health_check():
 # WebSocket endpoints
 app.include_router(game_ws.router, prefix="/ws")
 
-@app.get("/")
-def read_root():
-    return {"message": "Checkers API is running!"}
+# Serve static files (frontend) in production
+if os.path.exists("static"):
+    app.mount("/static", StaticFiles(directory="static"), name="static")
+    
+    @app.get("/")
+    async def read_index():
+        return FileResponse('static/index.html')
+    
+    # Catch-all route for SPA (Single Page Application)
+    @app.get("/{full_path:path}")
+    async def catch_all(full_path: str):
+        # Don't serve static files for API routes
+        if full_path.startswith(("api/", "ws/", "docs", "health")):
+            return {"error": "Not found"}
+        return FileResponse('static/index.html')
+else:
+    @app.get("/")
+    def read_root():
+        return {"message": "Checkers API is running!"}
