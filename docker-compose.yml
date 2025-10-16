@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+    volumes:
+      # Mount for development - remove in production
+      - ./backend:/app
+    networks:
+      - checkers-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/docs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5175:80"
+    environment:
+      - REACT_APP_API_URL=http://localhost:8000
+    networks:
+      - checkers-net
+    depends_on:
+      - backend
+
+networks:
+  checkers-net:
+    driver: bridge

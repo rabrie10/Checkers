@@ -35,6 +35,11 @@ function App() {
     setView("board");
   };
 
+  const handleBackToProfile = () => {
+    setGameId(null);
+    setView("profile");
+  };
+
   if (view === "login") {
     return <Login 
     onLogin={handleLogin}
@@ -68,6 +73,7 @@ function App() {
         setToken(null);
         setView("login");
       }}
+    onBackToProfile={handleBackToProfile}
     />;
   }
 

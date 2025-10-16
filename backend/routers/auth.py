@@ -27,7 +27,7 @@ class SignupRequest(BaseModel):
     username: str
     password: constr(min_length=6, max_length=72)
 
-@router.post("/Signup")
+@router.post("/Signup", response_model=Token)
 def signup(user: SignupRequest, db: Session = Depends(get_db)):
     existing = db.query(User).filter(User.username == user.username).first()
     if existing:
@@ -40,7 +40,7 @@ def signup(user: SignupRequest, db: Session = Depends(get_db)):
     db.refresh(new_user)
 
     token = create_access_token(data={"sub": str(new_user.id)})
-    return {"access_token": token}
+    return {"access_token": token, "token_type": "bearer"}
 
 
 @router.post("/Login", response_model=Token)
@@ -50,5 +50,5 @@ def login(user: UserCreate, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
     token = create_access_token({"sub": str(db_user.id)})
-    return {"access_token": token}
+    return {"access_token": token, "token_type": "bearer"}
     

@@ -17,8 +17,8 @@ games = {}  # temporary in-memory store
 def get_profile(user_id: str = Depends(get_current_user), db: Session = Depends(get_db)):
     user = db.query(User).filter(User.id == int(user_id)).first()
     if not user:
-        return {"wins": 0, "losses": 0, "draws": 0}
-    return {"wins": user.wins, "losses": user.losses, "draws": user.draws}
+        return {"username": "Unknown", "wins": 0, "losses": 0, "draws": 0}
+    return {"username": user.username, "wins": user.wins, "losses": user.losses, "draws": user.draws}
 
 
 # ---------- Create Game ----------

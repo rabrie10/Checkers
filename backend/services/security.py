@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from jose import JWTError, jwt, ExpiredSignatureError
 from passlib.context import CryptContext
-from fastapi import HTTPException, status
+from fastapi import HTTPException, status, Depends
 from fastapi.security import OAuth2PasswordBearer
 
 
@@ -46,11 +46,9 @@ def decode_access_token(token: str):
         return None
 
 
-def get_current_user(token: str = None) -> str:
-    print("token", token)
+def get_current_user(token: str = Depends(oauth2_scheme)) -> str:
     """Extract user ID from token"""
-    payload = decode_access_token(token or "")
-    print("payload", payload)
+    payload = decode_access_token(token)
     if payload is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
     return payload.get("sub")

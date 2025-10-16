@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: white;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 10px;
+            background: #4a90e2;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background: #357abd;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            background: #333;
+            border-radius: 5px;
+        }
+        .log {
+            background: #222;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: monospace;
+            max-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔊 Checkers Audio System Test</h1>
+    
+    <div class="status" id="status">
+        Audio Status: <span id="audioStatus">Not initialized</span>
+    </div>
+    
+    <div>
+        <button onclick="initializeAudio()">Initialize Audio</button>
+        <button onclick="testSound('move')">Test Move Sound</button>
+        <button onclick="testSound('capture')">Test Capture Sound</button>
+        <button onclick="testSound('gameOver')">Test Game Over Sound</button>
+        <button onclick="testAllSounds()">Test All Sounds</button>
+        <button onclick="clearLog()">Clear Log</button>
+    </div>
+    
+    <h3>Log Output:</h3>
+    <div class="log" id="log"></div>
+
+    <script>
+        let audioContext = null;
+        let audioInitialized = false;
+        
+        function log(message) {
+            const logDiv = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            logDiv.textContent += `[${timestamp}] ${message}\n`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+            console.log(message);
+        }
+        
+        function updateStatus(status) {
+            document.getElementById('audioStatus').textContent = status;
+        }
+        
+        async function initializeAudio() {
+            log('🎵 Initializing audio context...');
+            
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                if (audioContext.state === 'suspended') {
+                    log('🎵 Audio context suspended, resuming...');
+                    await audioContext.resume();
+                }
+                
+                audioInitialized = true;
+                updateStatus(`✅ Ready (${audioContext.state})`);
+                log(`✅ Audio context initialized successfully. State: ${audioContext.state}`);
+                
+            } catch (error) {
+                log(`❌ Audio initialization failed: ${error.message}`);
+                updateStatus('❌ Failed');
+            }
+        }
+        
+        async function testSound(type) {
+            log(`🔊 Testing ${type} sound...`);
+            
+            if (!audioInitialized) {
+                log('⚠️  Audio not initialized, initializing now...');
+                await initializeAudio();
+            }
+            
+            if (!audioContext) {
+                log('❌ No audio context available');
+                return;
+            }
+            
+            try {
+                if (audioContext.state === 'suspended') {
+                    log('🎵 Resuming suspended audio context...');
+                    await audioContext.resume();
+                }
+                
+                const createTone = (frequency, duration, waveType = 'sine', delay = 0) => {
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+                    
+                    oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime + delay);
+                    oscillator.type = waveType;
+                    
+                    // Increased volume for better audibility
+                    gainNode.gain.setValueAtTime(0, audioContext.currentTime + delay);
+                    gainNode.gain.linearRampToValueAtTime(0.3, audioContext.currentTime + delay + 0.01);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + delay + duration);
+                    
+                    oscillator.start(audioContext.currentTime + delay);
+                    oscillator.stop(audioContext.currentTime + delay + duration);
+                    
+                    log(`🎵 Created tone: ${frequency}Hz for ${duration}s (${waveType})`);
+                };
+                
+                switch (type) {
+                    case 'move':
+                        createTone(600, 0.15);
+                        createTone(400, 0.1, 'sine', 0.05);
+                        break;
+                    case 'capture':
+                        createTone(1000, 0.08, 'square');
+                        createTone(500, 0.15, 'sawtooth', 0.05);
+                        break;
+                    case 'gameOver':
+                        createTone(523, 0.3); // C
+                        createTone(659, 0.3, 'sine', 0.2); // E
+                        createTone(784, 0.4, 'sine', 0.4); // G
+                        break;
+                }
+                
+                log(`✅ Successfully played ${type} sound`);
+                updateStatus(`✅ Playing ${type} (${audioContext.state})`);
+                
+            } catch (error) {
+                log(`❌ Sound playback failed: ${error.message}`);
+                updateStatus('❌ Playback failed');
+            }
+        }
+        
+        async function testAllSounds() {
+            log('🧪 Testing all sounds in sequence...');
+            await testSound('move');
+            setTimeout(() => testSound('capture'), 500);
+            setTimeout(() => testSound('gameOver'), 1000);
+        }
+        
+        function clearLog() {
+            document.getElementById('log').textContent = '';
+        }
+        
+        // Initialize audio on first user interaction
+        document.addEventListener('click', async function initOnFirstClick() {
+            if (!audioInitialized) {
+                log('👆 First click detected, auto-initializing audio...');
+                await initializeAudio();
+            }
+            document.removeEventListener('click', initOnFirstClick);
+        }, { once: true });
+        
+        log('🎮 Audio test page loaded. Click any button to start testing!');
+    </script>
+</body>
+</html>

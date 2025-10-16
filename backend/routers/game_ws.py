@@ -81,6 +81,8 @@ async def websocket_endpoint(
         "type": "game_update",
         "board": board.serialize_board(),
         "turn": board.turn,
+        "player_map": player_map[game_id],
+        "your_player": "Player1" if player_map[game_id].get("Player1") == sub else "Player2" if player_map[game_id].get("Player2") == sub else None
     })
 
     try:
@@ -92,8 +94,29 @@ async def websocket_endpoint(
                 from_square = data.get("from_square")
                 to_square = data.get("to_square")
 
+                # 🔒 Check if both players are present
+                if len(player_map[game_id]) < 2:
+                    await websocket.send_json({"error": "Waiting for second player to join"})
+                    continue
+
+                # 🔒 Check if it's this player's turn
+                current_player = None
+                if player_map[game_id].get("Player1") == sub:
+                    current_player = "Player1"
+                elif player_map[game_id].get("Player2") == sub:
+                    current_player = "Player2"
+                
+                if current_player != board.turn:
+                    await websocket.send_json({"error": "Not your turn"})
+                    continue
+
                 capture_moves, normal_moves = board.legal_moves()
                 forced = board.forced_moves(capture_moves)
+
+                print(f"Move attempt: {from_square} -> {to_square}")
+                print(f"Capture moves: {capture_moves}")
+                print(f"Normal moves: {normal_moves}")
+                print(f"Forced moves: {forced}")
 
                 # 🔎 Validate move
                 if forced:
@@ -106,7 +129,15 @@ async def websocket_endpoint(
                         await websocket.send_json({"error": "You must take a forced move"})
                         continue
                 else:
-                    if [from_square, to_square] not in normal_moves:
+                    # Check if it's a capture move (even if not forced for kings)
+                    is_capture = any(
+                        chain == [from_square, to_square]
+                        or [from_square, to_square] == [chain[0], chain[-1]]
+                        for chain in capture_moves
+                    )
+                    is_normal = [from_square, to_square] in normal_moves
+                    
+                    if not is_capture and not is_normal:
                         await websocket.send_json({"error": "Invalid move"})
                         continue
 
@@ -118,12 +149,13 @@ async def websocket_endpoint(
                     continue
 
                 # 🔄 Broadcast update
-                update = {
-                    "type": "game_update",
-                    "board": board.serialize_board(),
-                    "turn": board.turn,
-                }
                 for conn in active_connections[game_id]:
+                    update = {
+                        "type": "game_update",
+                        "board": board.serialize_board(),
+                        "turn": board.turn,
+                        "player_map": player_map[game_id]
+                    }
                     await conn.send_json(update)
 
                 # 🏆 Check winner

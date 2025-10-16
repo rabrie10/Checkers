@@ -125,11 +125,11 @@ class Board:
                     if not ok:
                         continue
                     mid_piece = self.squares[mid].piece
-                    if (piece.king == False and mid_piece is not None and mid_piece.player != piece.player and mid_piece.king == False and mid not in captured and
-                        self.squares[land].piece is None and self.squares[land].color == "White"):
-                        dfs(land, captured | {mid}, path + [land])
-                    elif (piece.king == True and mid_piece is not None and mid_piece.player != piece.player and mid not in captured and
-                        self.squares[land].piece is None and self.squares[land].color == "White"):
+                    # Custom rule: Regular pieces cannot capture kings
+                    if mid_piece is not None and mid_piece.player != piece.player and mid not in captured and self.squares[land].piece is None and self.squares[land].color == "White":
+                        # If current piece is NOT a king and target piece IS a king, skip this capture
+                        if not piece.king and mid_piece.king:
+                            continue
                         dfs(land, captured | {mid}, path + [land])
             dfs(start_idx, set(), [start_idx])
             return results
@@ -153,11 +153,33 @@ class Board:
     def forced_moves(self, capture_moves: List[List[int]]) -> List[List[int]]:
         forced_moves = []
         for move in capture_moves:
-            piece = self.squares[move[0]].piece
-            if not piece:
+            start_piece = self.squares[move[0]].piece
+            if not start_piece:
                 continue
-            if not piece.king:
+            
+            # Check what pieces are being captured in this move chain
+            captured_pieces = []
+            for i in range(len(move) - 1):
+                from_idx = move[i]
+                to_idx = move[i + 1]
+                # Calculate the captured piece position (middle of jump)
+                captured_idx = (from_idx + to_idx) // 2
+                captured_piece = self.squares[captured_idx].piece
+                if captured_piece:
+                    captured_pieces.append(captured_piece)
+            
+            # Custom rule: 
+            # - Regular pieces must make ALL available captures
+            # - Kings are only forced to capture other kings, not regular pieces
+            if not start_piece.king:
+                # Regular pieces must make all captures
                 forced_moves.append(move)
+            else:
+                # Kings are only forced to capture if they're capturing another king
+                captures_king = any(captured.king for captured in captured_pieces)
+                if captures_king:
+                    forced_moves.append(move)
+        
         return forced_moves if forced_moves else []
     
     def check_result(self) -> Optional[str]:
