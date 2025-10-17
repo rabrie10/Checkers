@@ -2,20 +2,28 @@
 
 A complete checkers game with FastAPI backend and modern frontend, featuring real-time multiplayer gameplay with WebSocket connections.
 
+## 🚀 Live Demo
+
+**Play Now**: [https://app-production-af65.up.railway.app](https://app-production-af65.up.railway.app)
+
 ## 🏗️ Architecture
 
 ```
 Checkers/
-├── backend/          # FastAPI backend with authentication
-│   ├── main.py      # FastAPI application
-│   ├── routers/     # API endpoints (auth, game, websocket)
-│   ├── services/    # Game logic and security
-│   ├── models/      # Database models
-│   └── database.py  # Database configuration
-└── frontend/        # Modern web frontend
-    ├── index.html   # Game interface
-    ├── game.js      # Game logic and API integration
-    └── package.json # Dependencies
+├── backend/            # FastAPI backend with authentication
+│   ├── main.py        # FastAPI application
+│   ├── routers/       # API endpoints (auth, game, websocket)
+│   ├── services/      # Game logic and security
+│   ├── models/        # Database models
+│   └── database.py    # Database configuration
+├── frontend/          # React + TypeScript frontend
+│   ├── src/           # Source code
+│   ├── public/        # Static assets
+│   └── package.json   # Dependencies
+├── checkers-frontend/ # Alternative React implementation
+├── Dockerfile         # Production deployment
+├── docker-compose.yml # Local development
+└── railway.toml       # Railway deployment config
 ```
 
 ## 🚀 Features

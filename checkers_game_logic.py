@@ -380,3 +380,4 @@ class Game(): # intializing, tracking, event handling and manage turns
 
 if __name__ == "__main__":
     Game().run()
+
