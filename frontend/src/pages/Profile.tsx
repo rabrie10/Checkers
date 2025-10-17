@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { jwtDecode } from "jwt-decode";
+import { API_URL } from "../config";
 
 
 interface TokenPayload {
@@ -20,7 +21,7 @@ export default function Profile({ token, onLogout, onStartGame }: ProfileProps) 
     const [createdGameId, setCreatedGameId] = useState<string | null>(null);
 
     useEffect(() => {
-        fetch("http://localhost:8000/game/profile", {
+        fetch(`${API_URL}/game/profile`, {
             headers: {
                 "Authorization": `Bearer ${token}`
             }
@@ -33,7 +34,7 @@ export default function Profile({ token, onLogout, onStartGame }: ProfileProps) 
     }, [token]);
 
     const handleCreateGame = async () => {
-        const response = await fetch("http://localhost:8000/game/create_game", {
+        const response = await fetch(`${API_URL}/game/create_game`, {
             method: "POST",
             headers: {
                 "Authorization": `Bearer ${token}`

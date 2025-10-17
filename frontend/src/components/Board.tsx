@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { jwtDecode } from "jwt-decode";
+import { WS_URL } from "../config";
 
 export type Piece = {
   player: "Player1" | "Player2";
@@ -280,7 +281,7 @@ export default function Board({ gameId, token, onLogout, onBackToProfile }: Boar
     }
 
     const ws = new WebSocket(
-      `ws://localhost:8000/ws/${gameId}?player_id=${playerId}&token=${token}`
+      `${WS_URL}/ws/${gameId}?player_id=${playerId}&token=${token}`
     );
 
     ws.onopen = () => console.log("✅ Connected to WebSocket");

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { API_URL } from '../config';
 
 
 interface LoginProps {
@@ -13,7 +14,7 @@ export default function Login({ onLogin, onSwitch }: LoginProps) {
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        const response = await fetch('http://localhost:8000/auth/Login', {
+        const response = await fetch(`${API_URL}/auth/Login`, {
             method: 'POST',
             headers: {"Content-Type": "application/json"},
             body: JSON.stringify({ username, password }),

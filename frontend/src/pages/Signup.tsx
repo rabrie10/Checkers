@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { API_URL } from "../config";
 
 interface SignupProps {
   onSignup: (token: string) => void;
@@ -12,7 +13,7 @@ export default function Signup({ onSignup, onSwitch }: SignupProps) {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const response = await fetch("http://localhost:8000/auth/Signup", {
+    const response = await fetch(`${API_URL}/auth/Signup`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password }),

@@ -22,10 +22,11 @@ app = FastAPI(
 cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176").split(",")
 
 # Add production origins based on deployment
-if os.getenv("NODE_ENV") == "production":
+if os.getenv("NODE_ENV") == "production" or os.getenv("RAILWAY_ENVIRONMENT"):
     # Add common production origins
     cors_origins.extend([
         "https://*.railway.app",
+        "https://app-production-af65.up.railway.app",  # Specific Railway URL
         "https://*.render.com", 
         "https://*.vercel.app",
         "https://*.netlify.app",
@@ -35,10 +36,10 @@ if os.getenv("NODE_ENV") == "production":
         "http://*.amazonaws.com"
     ])
 
-# ✅ Allow frontend to talk to backend
+# ✅ Allow frontend to talk to backend - use more permissive settings for production
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=cors_origins,
+    allow_origins=["*"] if os.getenv("RAILWAY_ENVIRONMENT") else cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
