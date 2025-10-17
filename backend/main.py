@@ -30,8 +30,6 @@ if os.getenv("NODE_ENV") == "production" or os.getenv("RAILWAY_ENVIRONMENT"):
         "https://*.render.com", 
         "https://*.vercel.app",
         "https://*.netlify.app",
-        "https://*.azurecontainer.io",
-        "http://*.azurecontainer.io",
         "https://*.amazonaws.com",
         "http://*.amazonaws.com"
     ])
