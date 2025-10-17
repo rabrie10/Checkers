@@ -62,36 +62,35 @@ app.include_router(game_ws.router, prefix="/ws")
 
 # Serve static files (frontend) in production
 if os.path.exists("static"):
-    # Mount assets folder specifically for proper MIME types
+    # Mount assets folder first for specific handling
     app.mount("/assets", StaticFiles(directory="static/assets"), name="assets")
-    # Mount the main static directory
-    app.mount("/static", StaticFiles(directory="static", html=True), name="static")
     
     @app.get("/")
     async def read_index():
         return FileResponse('static/index.html', media_type='text/html')
     
-    # Serve specific file types with correct MIME types
-    @app.get("/static/{file_path:path}")
-    async def serve_static_file(file_path: str):
-        file_full_path = f"static/{file_path}"
-        if os.path.exists(file_full_path):
-            if file_path.endswith('.js'):
-                return FileResponse(file_full_path, media_type='application/javascript')
-            elif file_path.endswith('.css'):
-                return FileResponse(file_full_path, media_type='text/css')
-            elif file_path.endswith('.html'):
-                return FileResponse(file_full_path, media_type='text/html')
-            else:
-                return FileResponse(file_full_path)
-        return {"error": "File not found"}
-    
     # Catch-all route for SPA (Single Page Application)
     @app.get("/{full_path:path}")
     async def catch_all(full_path: str):
         # Don't serve static files for API routes
-        if full_path.startswith(("api/", "ws/", "docs", "health", "static", "assets")):
+        if full_path.startswith(("api/", "ws/", "docs", "health", "assets/")):
             return {"error": "Not found"}
+        
+        # Check if it's a static file request
+        file_path = f"static/{full_path}"
+        if os.path.exists(file_path):
+            if full_path.endswith('.js'):
+                return FileResponse(file_path, media_type='application/javascript')
+            elif full_path.endswith('.css'):
+                return FileResponse(file_path, media_type='text/css')
+            elif full_path.endswith('.html'):
+                return FileResponse(file_path, media_type='text/html')
+            elif full_path.endswith(('.png', '.jpg', '.jpeg', '.gif', '.svg', '.ico')):
+                return FileResponse(file_path)
+            else:
+                return FileResponse(file_path)
+        
+        # Default to index.html for SPA routing
         return FileResponse('static/index.html', media_type='text/html')
 else:
     @app.get("/")
