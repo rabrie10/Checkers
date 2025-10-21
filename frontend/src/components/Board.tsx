@@ -57,8 +57,22 @@ export default function Board({ gameId, token, onLogout, onBackToProfile }: Boar
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [audioContextInitialized, setAudioContextInitialized] = useState(false);
   const audioContextRef = useRef<AudioContext | null>(null);
+  const boardRef = useRef<HTMLDivElement | null>(null);
+  const [boardSize, setBoardSize] = useState<number>(0);
 
   const wsRef = useRef<WebSocket | null>(null);
+
+  // Track board size for responsive animations
+  useEffect(() => {
+    const updateSize = () => {
+      if (boardRef.current) {
+        setBoardSize(boardRef.current.offsetWidth);
+      }
+    };
+    updateSize();
+    window.addEventListener('resize', updateSize);
+    return () => window.removeEventListener('resize', updateSize);
+  }, []);
 
   // Initialize audio context on first user interaction
   const initializeAudio = async () => {
@@ -348,9 +362,9 @@ export default function Board({ gameId, token, onLogout, onBackToProfile }: Boar
   };
 
   return (
-    <div className="h-screen flex flex-col items-center justify-center bg-neutral-900 text-white gap-6">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-900 text-white gap-6 py-4">
       {/* Header with player info and back button */}
-      <div className="flex items-center justify-between w-[600px]">
+      <div className="flex items-center justify-between w-[90vmin] max-w-[640px] px-2">
         <button
           onClick={onBackToProfile}
           className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
@@ -446,7 +460,8 @@ export default function Board({ gameId, token, onLogout, onBackToProfile }: Boar
       )}
 
       <div
-        className="grid grid-cols-8 grid-rows-8 w-[600px] h-[600px]
+        ref={boardRef}
+        className="relative grid grid-cols-8 grid-rows-8 w-[90vmin] h-[90vmin] max-w-[640px] max-h-[640px]
           border-8 border-neutral-800 rounded-lg shadow-2xl
           bg-gradient-to-br from-amber-700 via-yellow-800 to-yellow-900"
       >
@@ -474,7 +489,7 @@ export default function Board({ gameId, token, onLogout, onBackToProfile }: Boar
             >
               {showPiece && sq.piece && (
                 <div
-                  className={`relative w-14 h-14 rounded-full flex items-center justify-center
+                  className={`relative w-[70%] h-[70%] rounded-full flex items-center justify-center
                     ${sq.piece.player === "Player1"
                       ? "bg-gradient-to-b from-red-600 via-red-700 to-red-900"
                       : "bg-gradient-to-b from-gray-400 via-gray-600 to-gray-900"}
@@ -499,34 +514,46 @@ export default function Board({ gameId, token, onLogout, onBackToProfile }: Boar
         })}
         
         {/* Animated piece overlay */}
-        {animatingPiece && (
-          <div
-            className="absolute w-14 h-14 rounded-full flex items-center justify-center z-20 pointer-events-none transition-all duration-400 ease-in-out"
-            style={{
-              left: `${(animatingPiece.fromIdx % 8) * (600 / 8) + (600 / 8 - 56) / 2}px`,
-              top: `${Math.floor(animatingPiece.fromIdx / 8) * (600 / 8) + (600 / 8 - 56) / 2}px`,
-              transform: `translate(${((animatingPiece.toIdx % 8) - (animatingPiece.fromIdx % 8)) * (600 / 8)}px, ${(Math.floor(animatingPiece.toIdx / 8) - Math.floor(animatingPiece.fromIdx / 8)) * (600 / 8)}px)`,
-            }}
-          >
+        {animatingPiece && (() => {
+          const size = boardSize || 600;
+          const cell = size / 8;
+          const pieceSize = cell * 0.7; // match 70% of cell
+          const fromCol = animatingPiece.fromIdx % 8;
+          const fromRow = Math.floor(animatingPiece.fromIdx / 8);
+          const toCol = animatingPiece.toIdx % 8;
+          const toRow = Math.floor(animatingPiece.toIdx / 8);
+          const offset = (cell - pieceSize) / 2;
+          return (
             <div
-              className={`w-14 h-14 rounded-full flex items-center justify-center
-                ${animatingPiece.piece.player === "Player1"
-                  ? "bg-gradient-to-b from-red-600 via-red-700 to-red-900"
-                  : "bg-gradient-to-b from-gray-400 via-gray-600 to-gray-900"}
-                ${animatingPiece.piece.king ? "ring-4 ring-yellow-400" : ""}
-                shadow-2xl scale-110
-              `}
+              className="absolute rounded-full flex items-center justify-center z-20 pointer-events-none transition-transform duration-400 ease-in-out"
+              style={{
+                width: `${pieceSize}px`,
+                height: `${pieceSize}px`,
+                left: `${fromCol * cell + offset}px`,
+                top: `${fromRow * cell + offset}px`,
+                transform: `translate(${(toCol - fromCol) * cell}px, ${(toRow - fromRow) * cell}px)`,
+              }}
             >
-              {/* Glossy shine overlay */}
-              <div className="absolute inset-0 rounded-full bg-gradient-to-t from-white/40 to-transparent opacity-70 pointer-events-none" />
-              {/* Inner shadow */}
-              <div className="absolute inset-1 rounded-full shadow-inner pointer-events-none" />
-              {animatingPiece.piece.king && (
-                <span className="text-yellow-300 font-bold z-10 text-xs">👑</span>
-              )}
+              <div
+                className={`w-full h-full rounded-full flex items-center justify-center
+                  ${animatingPiece.piece.player === "Player1"
+                    ? "bg-gradient-to-b from-red-600 via-red-700 to-red-900"
+                    : "bg-gradient-to-b from-gray-400 via-gray-600 to-gray-900"}
+                  ${animatingPiece.piece.king ? "ring-4 ring-yellow-400" : ""}
+                  shadow-2xl scale-110
+                `}
+              >
+                {/* Glossy shine overlay */}
+                <div className="absolute inset-0 rounded-full bg-gradient-to-t from-white/40 to-transparent opacity-70 pointer-events-none" />
+                {/* Inner shadow */}
+                <div className="absolute inset-1 rounded-full shadow-inner pointer-events-none" />
+                {animatingPiece.piece.king && (
+                  <span className="text-yellow-300 font-bold z-10 text-xs">👑</span>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
     </div>
   );
