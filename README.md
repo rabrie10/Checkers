@@ -6,6 +6,16 @@ A complete checkers game with FastAPI backend and modern frontend, featuring rea
 
 **Play Now**: [https://app-production-af65.up.railway.app](https://app-production-af65.up.railway.app)
 
+## 📦 Standalone Repository Status
+
+The `Checkers/` directory is intentionally self-contained so it can be split into its own repository without code changes.
+
+To create a standalone repository history from this monorepo:
+
+```bash
+git subtree split --prefix=Checkers -b checkers-standalone
+```
+
 ## 🏗️ Architecture
 
 ```
