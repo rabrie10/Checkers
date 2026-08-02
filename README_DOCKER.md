@@ -11,8 +11,8 @@ This document explains how to build and run the Checkers backend and frontend us
 
 ### Development Mode (with hot reload)
 ```powershell
-# Navigate to the Checkers directory
-cd C:\Users\welde\Desktop\app\Checkers
+# Navigate to the repository root
+cd <your-checkers-repo>
 
 # Build and start services in development mode
 docker compose up --build
@@ -111,7 +111,7 @@ docker compose top
 
 ## File Structure
 ```
-Checkers/
+.
 ├── backend/
 │   ├── Dockerfile          # Backend container definition
 │   ├── .dockerignore       # Files to exclude from build

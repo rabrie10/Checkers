@@ -9,7 +9,7 @@ A complete checkers game with FastAPI backend and modern frontend, featuring rea
 ## 🏗️ Architecture
 
 ```
-Checkers/
+.
 ├── backend/            # FastAPI backend with authentication
 │   ├── main.py        # FastAPI application
 │   ├── routers/       # API endpoints (auth, game, websocket)
@@ -50,14 +50,14 @@ Checkers/
 
 ### Backend Setup
 ```bash
-cd Checkers/backend
+cd backend
 pip install -r requirements.txt
 python -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
 ### Frontend Setup
 ```bash
-cd Checkers/frontend
+cd frontend
 npm install
 python -m http.server 3000
 ```
